@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+reference
+package-lock.json
+.git
+.openai
+.qa.html
