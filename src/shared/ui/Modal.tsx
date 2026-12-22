@@ -1,35 +1,25 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
-import { IconButton } from './IconButton';
 
-export function Modal({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
+export function Modal({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
     const previousFocus = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
     const previousOverflow = document.body.style.overflow;
+    dialog?.showModal();
+    dialog?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
     document.body.style.overflow = 'hidden';
     return () => {
       dialog?.close();
       document.body.style.overflow = previousOverflow;
-      // The former trigger might have been deleted along with its post.
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, []);
   return (
     <dialog
       ref={ref}
-      className="modal"
-      aria-labelledby="modal-title"
+      className="edit-modal"
+      aria-label="Редактирование поста"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -46,12 +36,6 @@ export function Modal({
           onClose();
       }}
     >
-      <header className="modal__header">
-        <h2 id="modal-title">{title}</h2>
-        <IconButton label="Close dialog" onClick={onClose}>
-          <X size={20} />
-        </IconButton>
-      </header>
       {children}
     </dialog>
   );

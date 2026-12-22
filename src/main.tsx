@@ -4,6 +4,8 @@ import { Provider } from 'react-redux';
 import { createAppStore } from './app/store';
 import { App } from './app/App';
 import { ErrorBoundary } from './app/ErrorBoundary';
+import '@fontsource/montserrat/latin-400.css';
+import '@fontsource/montserrat/cyrillic-400.css';
 import './styles.css';
 
 const root = document.getElementById('root');

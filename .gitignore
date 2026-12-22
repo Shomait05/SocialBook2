@@ -10,3 +10,5 @@ reference/
 test-results/
 .openai/
 .qa.html
+standalone/
+public/.qa-*

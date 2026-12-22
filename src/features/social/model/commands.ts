@@ -1,119 +1,96 @@
-import { nanoid } from '@reduxjs/toolkit';
 import type { AppThunk } from '../../../app/store';
 import {
   COMMENT_MAX_LENGTH,
-  IMAGE_MIME_TYPES,
-  MAX_IMAGE_BYTES,
+  MAX_COMMENTS,
+  MAX_POSTS,
   POST_MAX_LENGTH,
 } from '../../../shared/config';
 import {
-  draftErrorChanged,
-  draftImageRequested,
-  draftImageResolved,
-  toastShown,
+  announced,
+  commentErrorChanged,
+  editErrorChanged,
+  editOpened,
+  postErrorChanged,
 } from '../../feed/model/uiSlice';
-import { commentAdded, isValidImage, postAdded, postEdited } from './socialSlice';
+import { commentAdded, commentRemoved, postAdded, postEdited, postRemoved } from './socialSlice';
 
 export const publishPost = (): AppThunk<boolean> => (dispatch, getState) => {
-  const { text, image, imageLoading } = getState().ui.draft;
-  if (imageLoading) return false;
-  if (!text.trim() || text.trim().length > POST_MAX_LENGTH || !isValidImage(image)) {
-    dispatch(draftErrorChanged(`Write a post between 1 and ${POST_MAX_LENGTH} characters.`));
+  const { social, ui } = getState();
+  const text = ui.postDraft.trim();
+  if (!text || text.length > POST_MAX_LENGTH) {
+    dispatch(postErrorChanged(`Введите текст поста от 1 до ${POST_MAX_LENGTH} символов.`));
     return false;
   }
-  dispatch(postAdded(text, image));
-  dispatch(toastShown('Your post has been published.'));
+  if (social.posts.ids.length >= MAX_POSTS) {
+    dispatch(postErrorChanged(`Достигнут лимит: ${MAX_POSTS} постов. Удалите ненужные записи.`));
+    return false;
+  }
+  dispatch(postAdded(text));
+  dispatch(announced('Пост добавлен.'));
   return true;
 };
 
 export const publishComment =
   (postId: string): AppThunk<boolean> =>
   (dispatch, getState) => {
-    const state = getState();
-    const text = state.ui.comments[postId]?.text.trim() ?? '';
-    if (!state.social.posts.entities[postId] || !text || text.length > COMMENT_MAX_LENGTH)
+    const { social, ui } = getState();
+    if (!social.posts.entities[postId]) return false;
+    const text = ui.comments[postId]?.text.trim() ?? '';
+    if (!text || text.length > COMMENT_MAX_LENGTH) {
+      dispatch(
+        commentErrorChanged({
+          postId,
+          error: `Введите комментарий от 1 до ${COMMENT_MAX_LENGTH} символов.`,
+        }),
+      );
       return false;
+    }
+    if (social.comments.ids.length >= MAX_COMMENTS) {
+      dispatch(
+        commentErrorChanged({
+          postId,
+          error: 'Достигнут лимит комментариев. Удалите ненужные записи.',
+        }),
+      );
+      return false;
+    }
     dispatch(commentAdded(postId, text));
+    dispatch(announced('Комментарий добавлен.'));
     return true;
   };
 
+export const beginEditPost =
+  (postId: string): AppThunk =>
+  (dispatch, getState) => {
+    const post = getState().social.posts.entities[postId];
+    if (post) dispatch(editOpened({ postId, text: post.text }));
+  };
+
 export const saveEditedPost = (): AppThunk<boolean> => (dispatch, getState) => {
-  const { ui, social } = getState();
-  if (ui.dialog?.kind !== 'edit') return false;
-  const post = social.posts.entities[ui.dialog.postId];
-  const text = ui.editText.trim();
-  if (!post || post.authorId !== social.currentUserId || !text || text.length > POST_MAX_LENGTH)
+  const { social, ui } = getState();
+  if (!ui.editing || !social.posts.entities[ui.editing.postId]) return false;
+  const text = ui.editing.text.trim();
+  if (!text || text.length > POST_MAX_LENGTH) {
+    dispatch(editErrorChanged(`Текст поста должен содержать от 1 до ${POST_MAX_LENGTH} символов.`));
     return false;
-  dispatch(postEdited(post.id, text));
-  dispatch(toastShown('Your post has been updated.'));
+  }
+  dispatch(postEdited({ id: ui.editing.postId, text }));
+  dispatch(announced('Изменения сохранены.'));
   return true;
 };
 
-export const copyPost =
-  (postId: string): AppThunk<Promise<void>> =>
-  async (dispatch, getState) => {
-    const { social } = getState();
-    const post = social.posts.entities[postId];
-    if (!post) return;
-    const author = social.users.entities[post.authorId];
-    try {
-      await navigator.clipboard.writeText(
-        `${author.name}: ${post.text}\n${window.location.href.split('#')[0]}#post-${post.id}`,
-      );
-      dispatch(toastShown('Post text and link copied to clipboard.'));
-    } catch {
-      dispatch(
-        toastShown(
-          'Copying is unavailable in this browser. You can select and copy the post text.',
-        ),
-      );
-    }
+export const deletePost =
+  (id: string): AppThunk =>
+  (dispatch, getState) => {
+    if (!getState().social.posts.entities[id]) return;
+    dispatch(postRemoved(id));
+    dispatch(announced('Пост и его комментарии удалены.'));
   };
 
-// Files and FileReaders stay outside Redux; only a validated data URL is dispatched.
-export const attachImage =
-  (file: File): AppThunk<Promise<void>> =>
-  async (dispatch) => {
-    const requestId = nanoid();
-    dispatch(draftImageRequested(requestId));
-    if (!IMAGE_MIME_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES || file.size === 0) {
-      dispatch(
-        draftImageResolved({
-          requestId,
-          image: null,
-          error: 'Choose a JPG, PNG, WebP or GIF image up to 2 MB.',
-        }),
-      );
-      return;
-    }
-    try {
-      const image = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () =>
-          typeof reader.result === 'string'
-            ? resolve(reader.result)
-            : reject(new Error('Invalid image'));
-        reader.onerror = () => reject(new Error('Could not read image'));
-        reader.onabort = () => reject(new Error('Image read cancelled'));
-        reader.readAsDataURL(file);
-      });
-      if (!isValidImage(image)) throw new Error('Unsupported image');
-      // Decode the pixels too: a text file renamed to .jpg must not become a broken post.
-      await new Promise<void>((resolve, reject) => {
-        const preview = new Image();
-        preview.onload = () =>
-          preview.naturalWidth > 0 ? resolve() : reject(new Error('Invalid image'));
-        preview.onerror = () => reject(new Error('Invalid image'));
-        preview.src = image;
-      });
-      dispatch(draftImageResolved({ requestId, image }));
-    } catch {
-      dispatch(
-        draftImageResolved({
-          requestId,
-          image: null,
-          error: 'This image could not be opened. Please choose another one.',
-        }),
-      );
-    }
+export const deleteComment =
+  (id: string): AppThunk =>
+  (dispatch, getState) => {
+    if (!getState().social.comments.entities[id]) return;
+    dispatch(commentRemoved(id));
+    dispatch(announced('Комментарий удалён.'));
   };

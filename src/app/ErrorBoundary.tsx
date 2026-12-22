@@ -11,15 +11,15 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   render() {
     if (this.state.failed)
       return (
-        <main className="error-screen">
-          <h1>Something went wrong</h1>
-          <p>Please reload the page to try again.</p>
+        <main className="error-screen panel">
+          <h1>Не удалось открыть приложение</h1>
+          <p>Обновите страницу, чтобы повторить попытку.</p>
           <button
-            className="button button--primary"
+            className="button button--primary button--large"
             type="button"
             onClick={() => window.location.reload()}
           >
-            Reload page
+            Обновить
           </button>
         </main>
       );

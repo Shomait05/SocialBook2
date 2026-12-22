@@ -2,97 +2,77 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAppStore } from '../../../app/store';
 import { STORAGE_KEY } from '../../../shared/config';
 import { memoryStorage } from '../../../test/helpers';
-import { draftChanged } from '../../feed/model/uiSlice';
+import { postDraftChanged } from '../../feed/model/uiSlice';
 import { deserializeSocial, readSnapshot, serializeSocial } from './persistence';
-import {
-  commentAdded,
-  initialSocialState,
-  postAdded,
-  postLikeToggled,
-  postRemoved,
-} from './socialSlice';
+import { commentAdded, initialSocialState, postAdded, postRemoved } from './socialSlice';
 
-describe('persistence boundary', () => {
-  it('round-trips normalized data and preserves authored posts and comments after reload', () => {
+describe('сохранение и восстановление данных', () => {
+  it('восстанавливает опубликованные посты и комментарии после перезагрузки', () => {
     const storage = memoryStorage();
     const first = createAppStore({ storage });
-    const post = postAdded('A persistent post');
+    const post = postAdded('Сохранённый пост');
     first.dispatch(post);
-    first.dispatch(commentAdded(post.payload.id, 'A persistent comment'));
-    first.dispatch(postLikeToggled(post.payload.id));
-    const reloaded = createAppStore({ storage });
-    expect(reloaded.getState().social).toEqual(first.getState().social);
-    expect(reloaded.getState().social.comments.ids).toHaveLength(3);
+    first.dispatch(commentAdded(post.payload.id, 'Сохранённый комментарий'));
+    expect(createAppStore({ storage }).getState().social).toEqual(first.getState().social);
   });
 
-  it('does not resurrect a deleted seed post after reload', () => {
+  it('не возвращает удалённые примеры при перезагрузке полностью пустой ленты', () => {
     const storage = memoryStorage();
     const first = createAppStore({ storage });
     first.dispatch(postRemoved('post-1'));
-    const reloaded = createAppStore({ storage });
-    expect(reloaded.getState().social.posts.entities['post-1']).toBeUndefined();
-    expect(reloaded.getState().social.comments.ids).toEqual([]);
+    first.dispatch(postRemoved('post-2'));
+    const reloaded = createAppStore({ storage }).getState();
+    expect(reloaded.social.posts.ids).toEqual([]);
+    expect(reloaded.social.comments.ids).toEqual([]);
+    expect(reloaded.ui.comments).toEqual({});
   });
 
-  it.each(['broken JSON', '{}', '{"version":99,"posts":[],"comments":[]}', 'null'])(
-    'rejects corrupt or incompatible snapshots',
+  it.each(['broken JSON', '{}', 'null', '{"version":1,"posts":[],"comments":[]}'])(
+    'отклоняет повреждённый JSON или несовместимую версию',
     (raw) => {
       expect(deserializeSocial(raw)).toBeNull();
     },
   );
 
-  it('rejects dangling comments, duplicate IDs and unknown authors', () => {
+  it('отклоняет повторяющиеся ID, неправильную дату и комментарии без поста', () => {
     const valid = JSON.parse(serializeSocial(initialSocialState));
+    expect(
+      deserializeSocial(JSON.stringify({ ...valid, posts: [...valid.posts, valid.posts[0]] })),
+    ).toBeNull();
     expect(
       deserializeSocial(
         JSON.stringify({ ...valid, comments: [{ ...valid.comments[0], postId: 'missing' }] }),
       ),
     ).toBeNull();
     expect(
-      deserializeSocial(JSON.stringify({ ...valid, posts: [...valid.posts, valid.posts[0]] })),
-    ).toBeNull();
-    expect(
       deserializeSocial(
-        JSON.stringify({ ...valid, posts: [{ ...valid.posts[0], authorId: 'stranger' }] }),
+        JSON.stringify({ ...valid, posts: [{ ...valid.posts[0], createdAt: 'bad-date' }] }),
       ),
     ).toBeNull();
   });
 
-  it('rejects script URLs, invalid dates and duplicate reactions in persisted data', () => {
-    const valid = JSON.parse(serializeSocial(initialSocialState));
-    for (const changes of [
-      { image: 'javascript:alert(1)' },
-      { createdAt: 'bad-date' },
-      { likedBy: ['john', 'john'] },
-    ]) {
-      const posts = valid.posts.map((post: object, index: number) =>
-        index === 0 ? { ...post, ...changes } : post,
-      );
-      expect(deserializeSocial(JSON.stringify({ ...valid, posts }))).toBeNull();
-    }
-  });
-
-  it('reports restoration failure and loads a safe default feed', () => {
+  it('загружает примеры с предупреждением при повреждении сохранения', () => {
     const storage = memoryStorage();
     storage.setItem(STORAGE_KEY, 'broken');
-    const result = readSnapshot(storage);
-    expect(result.social).toBe(initialSocialState);
-    expect(result.error).toContain('could not be restored');
+    expect(readSnapshot(storage)).toMatchObject({
+      social: initialSocialState,
+      error: expect.stringContaining('повреждены'),
+    });
   });
 
-  it('handles a read exception and unavailable storage without crashing', () => {
-    expect(readSnapshot(null).error).toContain('unavailable');
+  it('обрабатывает недоступное хранилище и исключение чтения', () => {
+    expect(readSnapshot(null).error).toContain('недоступно');
     expect(
       readSnapshot({
         getItem: () => {
-          throw new Error('Forbidden');
+          throw new Error('Denied');
         },
         setItem: vi.fn(),
       }).error,
-    ).toContain('unavailable');
+    ).toContain('недоступно');
   });
 
-  it('retains the live post and warns when the browser quota is exhausted', () => {
+  it('сохраняет живые данные в памяти и предупреждает при исчерпании квоты', () => {
     const store = createAppStore({
       storage: {
         getItem: () => null,
@@ -101,18 +81,18 @@ describe('persistence boundary', () => {
         },
       },
     });
-    store.dispatch(postAdded('Do not lose this live post'));
-    expect(store.getState().social.posts.ids).toHaveLength(4);
-    expect(store.getState().ui.storageError).toContain('could not be saved');
+    store.dispatch(postAdded('Остаётся на странице'));
+    expect(store.getState().social.posts.ids).toHaveLength(3);
+    expect(store.getState().ui.storageError).toContain('Не удалось сохранить');
   });
 
-  it('does not write UI-only changes into persistent storage', () => {
+  it('не сохраняет неотправленные черновики или UI actions', () => {
     const setItem = vi.fn();
     const store = createAppStore({ storage: { getItem: () => null, setItem } });
-    store.dispatch(draftChanged('A private, unsubmitted draft'));
+    store.dispatch(postDraftChanged('Не публиковать'));
     expect(setItem).not.toHaveBeenCalled();
-    store.dispatch(postAdded('A submitted post'));
+    store.dispatch(postAdded('Опубликовать'));
     expect(setItem).toHaveBeenCalledTimes(1);
-    expect(setItem.mock.calls[0][1]).not.toContain('A private, unsubmitted draft');
+    expect(setItem.mock.calls[0][1]).not.toContain('Не публиковать');
   });
 });

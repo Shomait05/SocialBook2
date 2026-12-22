@@ -12,7 +12,7 @@ import {
   serializeSocial,
   type StoragePort,
 } from '../features/social/model/persistence';
-import { STORAGE_KEY } from '../shared/config';
+import { MAX_COMMENTS, MAX_POSTS, STORAGE_KEY } from '../shared/config';
 
 const rootReducer = combineReducers({ social: socialReducer, ui: uiReducer });
 export type RootState = ReturnType<typeof rootReducer>;
@@ -30,6 +30,10 @@ export function createAppStore(
 ) {
   const storage = options.storage === undefined ? browserStorage() : options.storage;
   const snapshot = options.social ? { social: options.social, error: '' } : readSnapshot(storage);
+  const initialUi = uiReducer(undefined, { type: '@@INIT' });
+  const comments = Object.fromEntries(
+    Object.entries(initialUi.comments).filter(([postId]) => snapshot.social.posts.entities[postId]),
+  );
   const listener = createListenerMiddleware<RootState>();
 
   listener.startListening({
@@ -42,8 +46,8 @@ export function createAppStore(
         const serialized = serializeSocial(state.social);
         // Enforce the same limits on writes and reads.
         if (
-          state.social.posts.ids.length > 300 ||
-          state.social.comments.ids.length > 1000 ||
+          state.social.posts.ids.length > MAX_POSTS ||
+          state.social.comments.ids.length > MAX_COMMENTS ||
           serialized.length > 10_000_000
         ) {
           throw new Error('Storage capacity exceeded');
@@ -51,7 +55,7 @@ export function createAppStore(
         storage.setItem(STORAGE_KEY, serialized);
       } catch {
         error =
-          'Your changes are visible, but could not be saved. Browser storage may be full or disabled.';
+          'Не удалось сохранить изменения. Хранилище браузера заполнено или отключено. До перезагрузки данные остаются на странице.';
       }
       if (state.ui.storageError !== error) api.dispatch(storageErrorChanged(error));
     },
@@ -61,7 +65,7 @@ export function createAppStore(
     reducer: rootReducer,
     preloadedState: {
       social: snapshot.social,
-      ui: { ...uiReducer(undefined, { type: '@@INIT' }), storageError: snapshot.error },
+      ui: { ...initialUi, comments, storageError: snapshot.error },
     },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().prepend(listener.middleware),
     devTools: import.meta.env.DEV,

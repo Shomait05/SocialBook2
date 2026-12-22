@@ -6,3 +6,5 @@ package-lock.json
 .git
 .openai
 .qa.html
+standalone
+public/.qa-*

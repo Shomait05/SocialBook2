@@ -15,11 +15,12 @@
     "test:watch": "vitest",
     "check": "npm run format:check && npm test && npm run build",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build:preview": "npm run build && node scripts/standalone.mjs"
   },
   "dependencies": {
+    "@fontsource/montserrat": "5.3.1",
     "@reduxjs/toolkit": "2.16.0",
-    "lucide-react": "1.94.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-redux": "9.3.2",

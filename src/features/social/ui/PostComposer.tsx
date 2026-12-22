@@ -1,110 +1,54 @@
-import { useRef, type FormEvent } from 'react';
-import { Globe2, ImagePlus, Send, X } from 'lucide-react';
+import { useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
-import { selectCurrentUser } from '../model/selectors';
-import { draftChanged, draftImageRemoved } from '../../feed/model/uiSlice';
-import { attachImage, publishPost } from '../model/commands';
+import { postDraftChanged } from '../../feed/model/uiSlice';
+import { publishPost } from '../model/commands';
 import { POST_MAX_LENGTH } from '../../../shared/config';
-import { Avatar } from '../../../shared/ui/Avatar';
-import { IconButton } from '../../../shared/ui/IconButton';
+import { Button } from '../../../shared/ui/Button';
 
 export function PostComposer() {
   const dispatch = useAppDispatch();
-  const user = useAppSelector(selectCurrentUser);
-  const draft = useAppSelector((state) => state.ui.draft);
-  const imageInput = useRef<HTMLInputElement>(null);
-  const textInput = useRef<HTMLTextAreaElement>(null);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (dispatch(publishPost())) textInput.current?.focus();
-  };
+  const draft = useAppSelector((state) => state.ui.postDraft);
+  const error = useAppSelector((state) => state.ui.postError);
+  const inputRef = useRef<HTMLInputElement>(null);
   return (
-    <section className="panel post-composer" aria-labelledby="composer-heading">
-      <h2 className="visually-hidden" id="composer-heading">
-        Create a post
-      </h2>
-      <div className="user-line">
-        <Avatar user={user} />
-        <div>
-          <strong>{user.name}</strong>
-          <span className="post-visibility">
-            <Globe2 size={12} aria-hidden="true" /> Public
-          </span>
-        </div>
-      </div>
-      <form onSubmit={submit}>
-        <label className="visually-hidden" htmlFor="post-text">
-          Post text
+    <form
+      className="post-composer panel"
+      aria-label="Новый пост"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dispatch(publishPost())) inputRef.current?.focus();
+      }}
+    >
+      <div className="post-composer__row">
+        <label className="visually-hidden" htmlFor="new-post">
+          Новый пост
         </label>
-        <textarea
-          ref={textInput}
-          id="post-text"
-          className="composer-textarea"
-          placeholder={`What's on your mind, ${user.name.split(' ')[0]}?`}
-          value={draft.text}
+        <input
+          ref={inputRef}
+          id="new-post"
+          className="text-input post-composer__input"
+          type="text"
+          placeholder="Новый пост ..."
+          value={draft}
           maxLength={POST_MAX_LENGTH}
-          onChange={(event) => dispatch(draftChanged(event.target.value))}
-          aria-describedby={draft.error ? 'post-error post-counter' : 'post-counter'}
-          aria-invalid={Boolean(draft.error)}
-          onKeyDown={(event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-              event.preventDefault();
-              if (dispatch(publishPost())) textInput.current?.focus();
-            }
-          }}
+          onChange={(event) => dispatch(postDraftChanged(event.target.value))}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'post-error' : undefined}
         />
-        {draft.image && (
-          <div className="attachment-preview">
-            <img src={draft.image} alt="Image attached to your new post" />
-            <IconButton label="Remove attached image" onClick={() => dispatch(draftImageRemoved())}>
-              <X size={18} />
-            </IconButton>
-          </div>
-        )}
-        {draft.error && (
-          <p className="form-error" id="post-error" role="alert">
-            {draft.error}
-          </p>
-        )}
-        <div className="composer-footer">
-          <input
-            className="visually-hidden"
-            tabIndex={-1}
-            ref={imageInput}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            aria-label="Choose an image"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void dispatch(attachImage(file));
-              event.target.value = '';
-            }}
-          />
-          <button
-            type="button"
-            className="attachment-button"
-            disabled={draft.imageLoading}
-            onClick={() => imageInput.current?.click()}
-          >
-            <ImagePlus size={20} />
-            <span>{draft.imageLoading ? 'Opening image…' : 'Photo'}</span>
-          </button>
-          <span
-            className="character-count"
-            id="post-counter"
-            aria-label={`${draft.text.length} of ${POST_MAX_LENGTH} characters`}
-          >
-            {draft.text.length}/{POST_MAX_LENGTH}
-          </span>
-          <button
-            className="button button--primary"
-            type="submit"
-            disabled={!draft.text.trim() || draft.imageLoading}
-          >
-            <Send size={16} aria-hidden="true" /> Post
-          </button>
-        </div>
-      </form>
-    </section>
+        <Button
+          size="large"
+          type="submit"
+          className="post-composer__button"
+          aria-label="Добавить пост"
+        >
+          Добавить
+        </Button>
+      </div>
+      {error && (
+        <p className="form-error" role="alert" id="post-error">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }

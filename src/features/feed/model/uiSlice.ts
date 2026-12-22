@@ -1,119 +1,88 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { FeedView, SortOrder } from '../../social/model/types';
 import { commentAdded, postAdded, postEdited, postRemoved } from '../../social/model/socialSlice';
 
-type Dialog = { kind: 'delete'; postId: string } | { kind: 'edit'; postId: string } | null;
+export interface CommentDraft {
+  expanded: boolean;
+  text: string;
+  error: string;
+}
 
 const initialState = {
-  view: 'all' as FeedView,
-  query: '',
-  sort: 'newest' as SortOrder,
-  draft: {
-    text: '',
-    image: null as string | null,
-    error: '',
-    imageLoading: false,
-    imageRequestId: null as string | null,
-  },
-  comments: {} as Record<string, { expanded: boolean; text: string; error: string }>,
-  dialog: null as Dialog,
-  editText: '',
-  mobileMenuOpen: false,
-  toast: '',
+  postDraft: '',
+  postError: '',
+  comments: {
+    'post-2': { expanded: true, text: '', error: '' },
+  } as Record<string, CommentDraft>,
+  editing: null as { postId: string; text: string; error: string } | null,
   storageError: '',
+  announcement: '',
 };
 
 const uiSlice = createSlice({
   name: 'ui',
   initialState,
   reducers: {
-    viewChanged(state, { payload }: PayloadAction<FeedView>) {
-      state.view = payload;
-      state.mobileMenuOpen = false;
+    postDraftChanged(state, { payload }: PayloadAction<string>) {
+      state.postDraft = payload;
+      state.postError = '';
     },
-    queryChanged(state, { payload }: PayloadAction<string>) {
-      state.query = payload;
+    postErrorChanged(state, { payload }: PayloadAction<string>) {
+      state.postError = payload;
     },
-    sortChanged(state, { payload }: PayloadAction<SortOrder>) {
-      state.sort = payload;
+    commentsExpanded(state, { payload: id }: PayloadAction<string>) {
+      state.comments[id] = { text: state.comments[id]?.text ?? '', error: '', expanded: true };
     },
-    draftChanged(state, { payload }: PayloadAction<string>) {
-      state.draft.text = payload;
-      state.draft.error = '';
-    },
-    draftImageRequested(state, { payload }: PayloadAction<string>) {
-      state.draft.imageLoading = true;
-      state.draft.imageRequestId = payload;
-      state.draft.error = '';
-    },
-    draftImageResolved(
-      state,
-      { payload }: PayloadAction<{ requestId: string; image: string | null; error?: string }>,
-    ) {
-      if (state.draft.imageRequestId !== payload.requestId) return;
-      state.draft.imageLoading = false;
-      state.draft.image = payload.image;
-      state.draft.error = payload.error ?? '';
-      state.draft.imageRequestId = null;
-    },
-    draftImageRemoved(state) {
-      state.draft.image = null;
-      state.draft.imageLoading = false;
-      state.draft.imageRequestId = null;
-    },
-    draftErrorChanged(state, { payload }: PayloadAction<string>) {
-      state.draft.error = payload;
-    },
-    commentsToggled(state, { payload: id }: PayloadAction<string>) {
-      const previous = state.comments[id];
-      state.comments[id] = { text: previous?.text ?? '', error: '', expanded: !previous?.expanded };
+    commentsCollapsed(state, { payload: id }: PayloadAction<string>) {
+      const draft = state.comments[id];
+      if (draft) {
+        draft.expanded = false;
+        draft.error = '';
+      }
     },
     commentDraftChanged(state, { payload }: PayloadAction<{ postId: string; text: string }>) {
       state.comments[payload.postId] = { expanded: true, text: payload.text, error: '' };
     },
-    dialogOpened(state, { payload }: PayloadAction<NonNullable<Dialog> & { text?: string }>) {
-      state.dialog = { kind: payload.kind, postId: payload.postId };
-      state.editText = payload.text ?? '';
+    commentErrorChanged(state, { payload }: PayloadAction<{ postId: string; error: string }>) {
+      state.comments[payload.postId] = {
+        expanded: true,
+        text: state.comments[payload.postId]?.text ?? '',
+        error: payload.error,
+      };
     },
-    dialogClosed(state) {
-      state.dialog = null;
-      state.editText = '';
+    editOpened(state, { payload }: PayloadAction<{ postId: string; text: string }>) {
+      state.editing = { ...payload, error: '' };
     },
-    editTextChanged(state, { payload }: PayloadAction<string>) {
-      state.editText = payload;
+    editDraftChanged(state, { payload }: PayloadAction<string>) {
+      if (state.editing) {
+        state.editing.text = payload;
+        state.editing.error = '';
+      }
     },
-    mobileMenuToggled(state) {
-      state.mobileMenuOpen = !state.mobileMenuOpen;
+    editErrorChanged(state, { payload }: PayloadAction<string>) {
+      if (state.editing) state.editing.error = payload;
     },
-    mobileMenuClosed(state) {
-      state.mobileMenuOpen = false;
-    },
-    toastShown(state, { payload }: PayloadAction<string>) {
-      state.toast = payload;
-    },
-    toastDismissed(state) {
-      state.toast = '';
+    editClosed(state) {
+      state.editing = null;
     },
     storageErrorChanged(state, { payload }: PayloadAction<string>) {
       state.storageError = payload;
+    },
+    announced(state, { payload }: PayloadAction<string>) {
+      state.announcement = payload;
     },
   },
   extraReducers(builder) {
     builder
       .addCase(postAdded, (state) => {
-        state.draft = { ...initialState.draft };
-        state.view = 'all';
-        state.query = '';
-        state.sort = 'newest';
+        state.postDraft = '';
+        state.postError = '';
       })
       .addCase(postEdited, (state) => {
-        state.dialog = null;
-        state.editText = '';
+        state.editing = null;
       })
-      .addCase(postRemoved, (state, { payload }) => {
-        delete state.comments[payload];
-        state.dialog = null;
-        state.editText = '';
+      .addCase(postRemoved, (state, { payload: id }) => {
+        delete state.comments[id];
+        if (state.editing?.postId === id) state.editing = null;
       })
       .addCase(commentAdded, (state, { payload }) => {
         state.comments[payload.postId] = { expanded: true, text: '', error: '' };
@@ -122,23 +91,17 @@ const uiSlice = createSlice({
 });
 
 export const {
-  viewChanged,
-  queryChanged,
-  sortChanged,
-  draftChanged,
-  draftImageRequested,
-  draftImageResolved,
-  draftImageRemoved,
-  draftErrorChanged,
-  commentsToggled,
+  postDraftChanged,
+  postErrorChanged,
+  commentsExpanded,
+  commentsCollapsed,
   commentDraftChanged,
-  dialogOpened,
-  dialogClosed,
-  editTextChanged,
-  mobileMenuToggled,
-  mobileMenuClosed,
-  toastShown,
-  toastDismissed,
+  commentErrorChanged,
+  editOpened,
+  editDraftChanged,
+  editErrorChanged,
+  editClosed,
   storageErrorChanged,
+  announced,
 } = uiSlice.actions;
 export default uiSlice.reducer;
