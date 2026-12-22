@@ -1,3 +1,4 @@
+/** Проверки данных и команд: подготовка состояния → dispatch → проверка результата. */
 import { describe, expect, it } from 'vitest';
 import { createAppStore } from '../../../app/store';
 import { COMMENT_MAX_LENGTH, POST_MAX_LENGTH } from '../../../shared/config';
@@ -191,5 +192,32 @@ describe('actions форм и редактирования', () => {
     store.dispatch(editDraftChanged(' '));
     expect(store.dispatch(saveEditedPost())).toBe(false);
     expect(store.getState().ui.editing?.error).toContain('Текст поста');
+  });
+});
+
+describe('защита черновиков от отклонённых domain actions', () => {
+  // Эти случаи проверяют поведение всего store, а не только отдельного social reducer.
+  it('не очищает черновик поста, если postAdded отклонён', () => {
+    const store = makeStore();
+    store.dispatch(postDraftChanged('Этот текст ещё нужен'));
+    store.dispatch(postAdded('   '));
+    expect(store.getState().ui.postDraft).toBe('Этот текст ещё нужен');
+    expect(store.getState().social.posts.ids).toHaveLength(2);
+  });
+
+  it('не очищает черновик комментария, если commentAdded отклонён', () => {
+    const store = makeStore();
+    store.dispatch(commentDraftChanged({ postId: 'post-1', text: 'Не терять комментарий' }));
+    store.dispatch(commentAdded('post-1', '   '));
+    expect(store.getState().ui.comments['post-1'].text).toBe('Не терять комментарий');
+    expect(store.getState().social.comments.ids).toHaveLength(4);
+  });
+
+  it('не закрывает редактирование, если postEdited не изменил данные', () => {
+    const store = makeStore();
+    store.dispatch(beginEditPost('post-1'));
+    store.dispatch(editDraftChanged('Оставить черновик в окне'));
+    store.dispatch(postEdited({ id: 'post-1', text: '   ' }));
+    expect(store.getState().ui.editing?.text).toBe('Оставить черновик в окне');
   });
 });

@@ -1,3 +1,4 @@
+/** Проверки JSON, повреждения сохранения, потерянных связей и ошибок хранилища. */
 import { describe, expect, it, vi } from 'vitest';
 import { createAppStore } from '../../../app/store';
 import { STORAGE_KEY } from '../../../shared/config';

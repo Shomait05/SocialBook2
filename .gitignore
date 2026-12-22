@@ -1,3 +1,4 @@
+# Зависимости устанавливаются через npm ci; сборки воспроизводятся из исходников.
 node_modules/
 dist/
 coverage/
@@ -7,6 +8,7 @@ coverage/
 !.env.example
 .DS_Store
 reference/
+# Временные материалы проверки не входят в репозиторий.
 test-results/
 .openai/
 .qa.html

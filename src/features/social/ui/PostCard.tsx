@@ -1,3 +1,4 @@
+/** Карточка подписывается на свой пост и выбирает раскрытый/свёрнутый вид из макета. */
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { makeSelectPostComments, selectPostById } from '../model/selectors';
@@ -6,6 +7,7 @@ import { beginEditPost, deletePost } from '../model/commands';
 import { Button } from '../../../shared/ui/Button';
 import { CommentList } from './CommentList';
 
+// memo защищает от перерисовки только из-за рендера родительской ленты.
 export const PostCard = memo(function PostCard({ postId }: { postId: string }) {
   const dispatch = useAppDispatch();
   const post = useAppSelector((state) => selectPostById(state, postId));
@@ -16,12 +18,15 @@ export const PostCard = memo(function PostCard({ postId }: { postId: string }) {
   const expandButtonRef = useRef<HTMLButtonElement>(null);
   const previousExpanded = useRef(expanded);
   useEffect(() => {
+    // У исходно раскрытого второго поста фокус не забираем. Он переносится только
+    // при реальном раскрытии/сворачивании пользователем.
     if (expanded !== previousExpanded.current) {
       if (expanded) commentInputRef.current?.focus();
       else expandButtonRef.current?.focus();
     }
     previousExpanded.current = expanded;
   }, [expanded]);
+  // Запись могла быть удалена до следующего рендера списка ID.
   if (!post) return null;
   return (
     <article
@@ -29,6 +34,7 @@ export const PostCard = memo(function PostCard({ postId }: { postId: string }) {
       aria-label="Пост"
       id={postId}
     >
+      {/* React экранирует текст. dangerouslySetInnerHTML здесь не используется. */}
       <p className="post-text">{post.text}</p>
       {expanded ? (
         <CommentList postId={postId} inputRef={commentInputRef} />

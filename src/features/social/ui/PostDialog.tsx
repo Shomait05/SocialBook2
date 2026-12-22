@@ -1,3 +1,4 @@
+/** Черновик окна отделён от поста: закрытие отменяет ввод, подтверждение сохраняет его. */
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { editClosed, editDraftChanged } from '../../feed/model/uiSlice';
 import { saveEditedPost } from '../model/commands';
@@ -8,6 +9,7 @@ import { Button } from '../../../shared/ui/Button';
 export function PostDialog() {
   const dispatch = useAppDispatch();
   const editing = useAppSelector((state) => state.ui.editing);
+  // Отсутствие editing означает закрытый диалог — лишний DOM-элемент не создаётся.
   if (!editing) return null;
   return (
     <Modal onClose={() => dispatch(editClosed())}>
@@ -30,6 +32,8 @@ export function PostDialog() {
           aria-invalid={Boolean(editing.error)}
           aria-describedby={editing.error ? 'edit-error' : undefined}
           onKeyDown={(event) => {
+            // Enter создаёт новую строку; Ctrl/Cmd+Enter подтверждает изменение.
+            // Во время составного ввода символов (IME) сочетание не перехватываем.
             if (
               (event.ctrlKey || event.metaKey) &&
               event.key === 'Enter' &&

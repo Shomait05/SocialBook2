@@ -1,3 +1,7 @@
+/**
+ * Граница между JSON браузера и типизированным состоянием приложения.
+ * Проверки формата находятся здесь, а не в UI или reducers.
+ */
 import { z } from 'zod';
 import {
   COMMENT_MAX_LENGTH,
@@ -8,9 +12,11 @@ import {
 } from '../../../shared/config';
 import { commentsAdapter, initialSocialState, postsAdapter, type SocialState } from './socialSlice';
 
+// В тестах вместо настоящего localStorage можно использовать обычную Map.
 export type StoragePort = Pick<Storage, 'getItem' | 'setItem'>;
 const id = z.string().min(1).max(100);
 const text = (limit: number) => z.string().trim().min(1).max(limit);
+// Версия не позволяет случайно прочитать несовместимый формат старого приложения.
 const snapshotSchema = z
   .object({
     version: z.literal(2),
@@ -24,6 +30,7 @@ const snapshotSchema = z
       .max(MAX_COMMENTS),
   })
   .superRefine((snapshot, context) => {
+    // Даже корректные по отдельности объекты могут нарушать целостность коллекций.
     const postIds = new Set(snapshot.posts.map((post) => post.id));
     const commentIds = new Set(snapshot.comments.map((comment) => comment.id));
     if (postIds.size !== snapshot.posts.length || commentIds.size !== snapshot.comments.length) {
@@ -34,6 +41,7 @@ const snapshotSchema = z
     }
   });
 
+/** Создаёт переносимый JSON только из опубликованных данных, без черновиков. */
 export function serializeSocial(state: SocialState): string {
   return JSON.stringify({
     version: 2,
@@ -42,9 +50,11 @@ export function serializeSocial(state: SocialState): string {
   });
 }
 
+/** Возвращает готовое состояние либо null, если данные нельзя корректно восстановить. */
 export function deserializeSocial(raw: string): SocialState | null {
   try {
     if (raw.length > 10_000_000) return null;
+    // JSON.parse не проверяет типы: после него обязательно выполняется Zod safeParse.
     const result = snapshotSchema.safeParse(JSON.parse(raw));
     if (!result.success) return null;
     return {
@@ -56,6 +66,10 @@ export function deserializeSocial(raw: string): SocialState | null {
   }
 }
 
+/**
+ * Отсутствие сохранения означает первый запуск. Корректная пустая лента — результат
+ * удаления пользователем всех постов, поэтому её нельзя заменять демо-примерами.
+ */
 export function readSnapshot(storage: StoragePort | null): { social: SocialState; error: string } {
   const unavailable =
     'Хранилище браузера недоступно. Изменения сохранятся только до перезагрузки страницы.';

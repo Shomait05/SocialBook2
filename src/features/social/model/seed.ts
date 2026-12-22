@@ -1,3 +1,4 @@
+/** Демо-содержимое из скриншота Figma. Оно не записывается заново поверх сохранённой ленты. */
 import type { Comment, Post } from './types';
 
 export const samplePostText =
@@ -8,6 +9,7 @@ export const seedPosts: Post[] = [
   { id: 'post-2', text: samplePostText, createdAt: '2026-01-01T12:00:00.000Z' },
 ];
 
+// У каждого примера два комментария. Уникальность ID сохраняется между разными постами.
 export const seedComments: Comment[] = seedPosts.flatMap((post) => [
   {
     id: `${post.id}-comment-1`,

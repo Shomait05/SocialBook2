@@ -1,3 +1,4 @@
+/** Список и форма комментариев одного поста; данные выбираются по postId. */
 import { useMemo, type RefObject } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { makeSelectPostComments } from '../model/selectors';
@@ -14,6 +15,7 @@ export function CommentList({
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
   const dispatch = useAppDispatch();
+  // useMemo сохраняет экземпляр selector между рендерами этой карточки.
   const selector = useMemo(makeSelectPostComments, []);
   const comments = useAppSelector((state) => selector(state, postId));
   const draft = useAppSelector((state) => state.ui.comments[postId]?.text ?? '');
@@ -28,6 +30,7 @@ export function CommentList({
         className="comment-form"
         aria-label="Новый комментарий"
         onSubmit={(event) => {
+          // После успешного добавления фокус остаётся в поле следующего комментария.
           event.preventDefault();
           if (dispatch(publishComment(postId))) inputRef.current?.focus();
         }}
@@ -62,6 +65,7 @@ export function CommentList({
       </form>
       {comments.length > 0 ? (
         <ul className="comment-list">
+          {/* key по ID сохраняет соответствие строк после удаления комментария. */}
           {comments.map((comment) => (
             <li className="comment-row" key={comment.id}>
               <p className="comment-text panel">{comment.text}</p>

@@ -1,3 +1,4 @@
+/* Общие цвета и шрифт, подобранные по скриншоту Figma. CSS-переменные задают тему. */
 :root {
   font-family: 'Montserrat', sans-serif;
   font-size: 16px;
@@ -19,6 +20,7 @@
 *::after {
   box-sizing: border-box;
 }
+/* Минимальные общие правила страницы; дальнейшая адаптация выполняется media queries. */
 body {
   margin: 0;
   min-width: 280px;
@@ -58,6 +60,7 @@ textarea:focus-visible {
   outline: 3px solid #1855c4;
   outline-offset: 3px;
 }
+/* Элемент остаётся доступен скринридерам, но не занимает место в визуальном макете. */
 .visually-hidden {
   position: absolute !important;
   width: 1px;
@@ -70,17 +73,20 @@ textarea:focus-visible {
   white-space: nowrap;
   border: 0;
 }
+/* На широком экране лента имеет ширину 800 px, на узком — уменьшается вместе с окном. */
 .app-layout {
   width: min(800px, calc(100% - 32px));
   margin: 30px auto 0;
   padding-bottom: 80px;
 }
+/* Общая рамка и тень используются у карточек, формы поста и текста комментария. */
 .panel {
   border: 2px solid var(--border-color);
   border-radius: 16px;
   background: var(--panel-background);
   box-shadow: var(--panel-shadow);
 }
+/* Базовая кнопка; модификаторы ниже задают цвет и размер без дублирования свойств. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -115,6 +121,7 @@ textarea:focus-visible {
   height: 52px;
   font-size: 24px;
 }
+/* Общие поля ввода: одинаковое скругление и заметное состояние ошибки. */
 .text-input {
   width: 100%;
   min-width: 0;
@@ -130,6 +137,7 @@ textarea:focus-visible {
 .text-input[aria-invalid='true'] {
   border-color: #ba174e;
 }
+/* Верхняя форма: растягиваем поле, оставляя кнопку фиксированной ширины на desktop. */
 .post-composer {
   padding: 16px 18px;
 }
@@ -148,6 +156,7 @@ textarea:focus-visible {
 .post-composer__button {
   width: 180px;
 }
+/* Карточки идут одной колонкой; отступы восстановлены по Main из макета. */
 .feed {
   display: flex;
   flex-direction: column;
@@ -166,6 +175,7 @@ textarea:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Свёрнутая карточка: раскрытие комментариев, вычисленный счётчик, изменение и удаление. */
 .post-actions {
   display: flex;
   align-items: center;
@@ -187,6 +197,7 @@ textarea:focus-visible {
 .post-actions__delete {
   width: 120px;
 }
+/* Раскрытая карточка: отдельная форма и список; длинный текст переносится внутри строки. */
 .comments-section {
   margin-top: 20px;
   padding-top: 20px;
@@ -261,6 +272,7 @@ textarea:focus-visible {
   color: #665115;
   background: #fff7da;
 }
+/* Позиция окна и полупрозрачный синий backdrop соответствуют примеру Modal example. */
 .edit-modal {
   position: fixed;
   inset: auto;
@@ -320,6 +332,7 @@ textarea:focus-visible {
   line-height: 1.5;
 }
 
+/* Планшет: уменьшаем промежутки, чтобы элементы карточки не выталкивали друг друга. */
 @media (max-width: 840px) {
   .post-actions {
     gap: 16px;
@@ -337,6 +350,7 @@ textarea:focus-visible {
   }
 }
 
+/* Небольшие экраны: кнопки карточки перестраиваются в две колонки. */
 @media (max-width: 680px) {
   .app-layout {
     margin-top: 24px;
@@ -387,6 +401,7 @@ textarea:focus-visible {
   }
 }
 
+/* Телефон: компактные поля и отступы, без горизонтального переполнения документа. */
 @media (max-width: 480px) {
   .app-layout {
     width: calc(100% - 24px);
@@ -487,6 +502,7 @@ textarea:focus-visible {
   }
 }
 
+/* Учитываем системное предпочтение пользователя по уменьшению анимации. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

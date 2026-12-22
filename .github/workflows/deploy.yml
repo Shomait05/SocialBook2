@@ -1,6 +1,9 @@
+# Автоматические проверки и публикация. Подготовка файла сама по себе сайт не публикует:
+# workflow запустится только после загрузки в GitHub и включения GitHub Pages.
 name: Check and deploy to GitHub Pages
 
 on:
+  # Проверки для main и pull request, а также ручной запуск из вкладки Actions.
   push:
     branches: [main]
   pull_request:
@@ -14,6 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Сначала устанавливаем версии из lockfile, выполняем тесты и собираем dist.
   check-and-build:
     runs-on: ubuntu-latest
     steps:
@@ -35,6 +39,7 @@ jobs:
           path: dist
 
   deploy:
+    # Pull request проверяется, но не публикует сайт.
     if: github.event_name != 'pull_request'
     needs: check-and-build
     runs-on: ubuntu-latest
